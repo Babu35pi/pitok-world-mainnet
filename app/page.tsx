@@ -1,37 +1,78 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ProCard } from "../components/pro-card";
+import {
+  authenticatePi,
+  isUserCancellation,
+  readProStatus,
+  saveProStatus,
+  subscribeToPitokPro,
+  type PiSession,
+} from "../lib/pro-subscription";
 
 export default function Home() {
   const [auth, setAuth] = useState(false);
-  const [piUser, setPiUser] = useState<any>(null);
+  const [piUser, setPiUser] = useState<PiSession | null>(null);
   const [pr, setPr] = useState(0);
   const [up, setUp] = useState(false);
+  const [isPro, setIsPro] = useState(false);
+  const [proBusy, setProBusy] = useState(false);
 
   // Pi Init
   useEffect(() => {
     const Pi = (window as any).Pi;
     if (Pi) Pi.init({ version: "2.0", sandbox: false });
+    setIsPro(readProStatus());
   }, []);
 
   // CONNECT PI - FINAL FIXED VERSION
   const connectPi = async () => {
     try {
-      const Pi = (window as any).Pi;
-      if (!Pi) {
+      if (!(window as any).Pi) {
         alert("Open this in Pi Browser app!");
         return;
       }
-      const scopes = ["username", "payments"];
-      function onIncompletePaymentFound(payment: any) {
-        console.log("Incomplete payment:", payment);
-      }
-      const result = await Pi.authenticate(scopes, onIncompletePaymentFound);
-      setPiUser(result.user);
+      const session = await authenticatePi();
+      setPiUser(session);
       setAuth(true);
-      alert(`Connected! Welcome ${result.user.username}`);
+      alert(`Connected! Welcome ${session.username}`);
     } catch (e: any) {
       console.log(e);
       alert("Pi Connect failed: " + e.message);
+    }
+  };
+
+  const ensurePiSession = async (): Promise<PiSession> => {
+    if (piUser) return piUser;
+    const session = await authenticatePi();
+    setPiUser(session);
+    setAuth(true);
+    return session;
+  };
+
+  // GO PRO - PI SUBSCRIPTION SERVICE 595
+  const goPro = async () => {
+    if (isPro) {
+      alert("You're already a Pitok Pro member.");
+      return;
+    }
+    setProBusy(true);
+    try {
+      const session = await ensurePiSession();
+      await subscribeToPitokPro(session.walletAddress);
+      saveProStatus();
+      setIsPro(true);
+      alert("Welcome to Pitok Pro");
+    } catch (e: unknown) {
+      if (isUserCancellation(e)) {
+        alert("Subscription cancelled");
+      } else {
+        console.log(e);
+        alert("Subscription failed: " + (e instanceof Error ? e.message : String(e)));
+      }
+    } finally {
+      setProBusy(false);
     }
   };
 
@@ -58,21 +99,28 @@ export default function Home() {
       {/* HEADER */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1 style={{ fontWeight: 900, fontSize: "20px" }}>PiTok 🌍</h1>
-        {!auth ? (
-          <button onClick={connectPi} style={{ background: "#a855f7", color: "#fff", border: "none", padding: "10px 16px", borderRadius: "20px", fontWeight: 800 }}>
-            Connect Pi
-          </button>
-        ) : (
-          <div style={{ background: "#222", padding: "8px 14px", borderRadius: "20px", fontSize: "13px" }}>
-            👤 {piUser?.username}
-          </div>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          {isPro && (
+            <span style={{ background: "#22c55e", color: "#000", padding: "6px 12px", borderRadius: "20px", fontSize: "12px", fontWeight: 800 }}>
+              ✔ Verified
+            </span>
+          )}
+          {!auth ? (
+            <button onClick={connectPi} style={{ background: "#a855f7", color: "#fff", border: "none", padding: "10px 16px", borderRadius: "20px", fontWeight: 800 }}>
+              Connect Pi
+            </button>
+          ) : (
+            <div style={{ background: "#222", padding: "8px 14px", borderRadius: "20px", fontSize: "13px" }}>
+              👤 {piUser?.username}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* UPLOAD BOX */}
       <div style={{ marginTop: "40px", background: "#111", padding: "20px", borderRadius: "20px" }}>
         <h2 style={{ textAlign: "center" }}>Post a Video & Earn Pi</h2>
-        
+
         <div style={{ marginTop: "16px" }}>
           <button onClick={upload} disabled={up}
             style={{
@@ -87,9 +135,28 @@ export default function Home() {
             }}>
             {up ? `Uploading ${pr}%... 🚀 POST NOW - EARN` : "POST NOW - EARN Pi"}
           </button>
+          <div style={{ textAlign: "center", fontSize: "11px", marginTop: "8px", opacity: 0.8 }}>
+            {isPro ? "Upload quality: HD · No watermark" : "Upload quality: SD · Watermark on · Go Pro for HD"}
+          </div>
           {!auth && (
             <div style={{
               textAlign: "center",
               fontSize: "11px",
               marginTop: "8px",
-              opacity
+              opacity: 0.7
+            }}>
+              Connect your Pi wallet to post and earn
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ProCard isPro={isPro} busy={proBusy} onGoPro={goPro} />
+
+      <footer style={{ marginTop: "32px", display: "flex", justifyContent: "center", gap: "16px", fontSize: "12px" }}>
+        <Link href="/privacy" style={{ color: "#c4b5fd" }}>Privacy</Link>
+        <Link href="/terms" style={{ color: "#c4b5fd" }}>Terms</Link>
+      </footer>
+    </div>
+  );
+}
