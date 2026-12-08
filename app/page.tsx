@@ -22,7 +22,7 @@ export default function Home() {
   // Pi Init
   useEffect(() => {
     const Pi = (window as any).Pi;
-    if (Pi) Pi.init({ version: "2.0", sandbox: false });
+    if (Pi) Pi.init({ version: "2.0", sandbox: true });
     setIsPro(readProStatus());
   }, []);
 
