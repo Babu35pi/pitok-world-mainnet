@@ -11,35 +11,34 @@ import {
   type PiSession,
 } from "../lib/pro-subscription";
 
-export default function Home() {
-  const [auth, setAuth] = useState(false);
-  const [piUser, setPiUser] = useState<PiSession | null>(null);
-  const [pr, setPr] = useState(0);
-  const [up, setUp] = useState(false);
-  const [isPro, setIsPro] = useState(false);
-  const [proBusy, setProBusy] = useState(false);
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-  // Pi Init
+export default function Home() {
+  const [piUser, setPiUser] = useState<PiSession | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isPro, setIsPro] = useState(false);
+  const [isProBusy, setIsProBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
   useEffect(() => {
     const Pi = (window as any).Pi;
     if (Pi) Pi.init({ version: "2.0", sandbox: true });
     setIsPro(readProStatus());
   }, []);
 
-  // CONNECT PI - FINAL FIXED VERSION
   const connectPi = async () => {
+    if (!(window as any).Pi) {
+      setMessage("Open this app in the Pi Browser to connect your wallet.");
+      return;
+    }
     try {
-      if (!(window as any).Pi) {
-        alert("Open this in Pi Browser app!");
-        return;
-      }
       const session = await authenticatePi();
       setPiUser(session);
-      setAuth(true);
-      alert(`Connected! Welcome ${session.username}`);
-    } catch (e: any) {
-      console.log(e);
-      alert("Pi Connect failed: " + e.message);
+      setMessage(`Connected as ${session.username}.`);
+    } catch (error) {
+      console.log(error);
+      setMessage(`Pi connection failed: ${errorText(error)}`);
     }
   };
 
@@ -47,82 +46,84 @@ export default function Home() {
     if (piUser) return piUser;
     const session = await authenticatePi();
     setPiUser(session);
-    setAuth(true);
     return session;
   };
 
-  // GO PRO - PI SUBSCRIPTION SERVICE 595
   const goPro = async () => {
     if (isPro) {
-      alert("You're already a Pitok Pro member.");
+      setMessage("You are already a Pitok Pro member.");
       return;
     }
-    setProBusy(true);
+    setIsProBusy(true);
+    setMessage(null);
     try {
       const session = await ensurePiSession();
       await subscribeToPitokPro(session.walletAddress);
       saveProStatus();
       setIsPro(true);
-      alert("Welcome to Pitok Pro");
-    } catch (e: unknown) {
-      if (isUserCancellation(e)) {
-        alert("Subscription cancelled");
+      setMessage("Welcome to Pitok Pro");
+    } catch (error) {
+      if (isUserCancellation(error)) {
+        setMessage("Subscription cancelled");
       } else {
-        console.log(e);
-        alert("Subscription failed: " + (e instanceof Error ? e.message : String(e)));
+        console.log(error);
+        setMessage(`Subscription failed: ${errorText(error)}`);
       }
     } finally {
-      setProBusy(false);
+      setIsProBusy(false);
     }
   };
 
-  // UPLOAD - BLOCKED IF NOT CONNECTED
   const upload = async () => {
-    // FINAL FIX: BLOCK IF NOT CONNECTED
-    if (!auth || !piUser) {
-      alert("Please Connect Pi Wallet First! Tap Connect Pi at top!");
+    if (!piUser) {
+      setMessage("Connect your Pi wallet before posting.");
       return;
     }
-    setUp(true);
-    setPr(0);
-    // Fake progress for demo
-    for (let i = 0; i <= 100; i += 10) {
-      await new Promise(r => setTimeout(r, 100));
-      setPr(i);
+    setIsUploading(true);
+    setProgress(0);
+    setMessage(null);
+    for (let step = 10; step <= 100; step += 10) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      setProgress(step);
     }
-    setUp(false);
-    alert(`Uploaded! You earned 0.1 Pi! ${piUser.username}`);
+    setIsUploading(false);
+    setMessage(`Uploaded! You earned 0.1 Pi, ${piUser.username}.`);
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", padding: "16px", fontFamily: "system-ui" }}>
-      {/* HEADER */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1 style={{ fontWeight: 900, fontSize: "20px" }}>PiTok 🌍</h1>
+    <main style={{ minHeight: "100vh", background: "#000", color: "#fff", padding: "16px", fontFamily: "system-ui" }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+        <h1 style={{ fontWeight: 900, fontSize: "20px" }}>PiTok</h1>
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           {isPro && (
             <span style={{ background: "#22c55e", color: "#000", padding: "6px 12px", borderRadius: "20px", fontSize: "12px", fontWeight: 800 }}>
-              ✔ Verified
+              Verified
             </span>
           )}
-          {!auth ? (
-            <button onClick={connectPi} style={{ background: "#a855f7", color: "#fff", border: "none", padding: "10px 16px", borderRadius: "20px", fontWeight: 800 }}>
+          {piUser ? (
+            <span style={{ background: "#222", padding: "8px 14px", borderRadius: "20px", fontSize: "13px" }}>
+              {piUser.username}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={connectPi}
+              style={{ background: "#a855f7", color: "#fff", border: "none", padding: "10px 16px", borderRadius: "20px", fontWeight: 800 }}
+            >
               Connect Pi
             </button>
-          ) : (
-            <div style={{ background: "#222", padding: "8px 14px", borderRadius: "20px", fontSize: "13px" }}>
-              👤 {piUser?.username}
-            </div>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* UPLOAD BOX */}
-      <div style={{ marginTop: "40px", background: "#111", padding: "20px", borderRadius: "20px" }}>
-        <h2 style={{ textAlign: "center" }}>Post a Video & Earn Pi</h2>
+      <section aria-labelledby="upload-heading" style={{ marginTop: "40px", background: "#111", padding: "20px", borderRadius: "20px" }}>
+        <h2 id="upload-heading" style={{ textAlign: "center" }}>Post a Video &amp; Earn Pi</h2>
 
         <div style={{ marginTop: "16px" }}>
-          <button onClick={upload} disabled={up}
+          <button
+            type="button"
+            onClick={upload}
+            disabled={isUploading}
             style={{
               width: "100%",
               marginTop: "16px",
@@ -131,32 +132,48 @@ export default function Home() {
               border: "none",
               background: "linear-gradient(90deg,#f9ff00,#a855f7)",
               fontWeight: 900,
-              opacity: up ? 0.6 : 1
-            }}>
-            {up ? `Uploading ${pr}%... 🚀 POST NOW - EARN` : "POST NOW - EARN Pi"}
+              opacity: isUploading ? 0.6 : 1,
+            }}
+          >
+            {isUploading ? `Uploading ${progress}%...` : "Post now and earn Pi"}
           </button>
-          <div style={{ textAlign: "center", fontSize: "11px", marginTop: "8px", opacity: 0.8 }}>
-            {isPro ? "Upload quality: HD · No watermark" : "Upload quality: SD · Watermark on · Go Pro for HD"}
-          </div>
-          {!auth && (
-            <div style={{
-              textAlign: "center",
-              fontSize: "11px",
-              marginTop: "8px",
-              opacity: 0.7
-            }}>
-              Connect your Pi wallet to post and earn
+
+          {isUploading && (
+            <div
+              role="progressbar"
+              aria-label="Upload progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              style={{ marginTop: "8px", height: "6px", background: "#222", borderRadius: "3px", overflow: "hidden" }}
+            >
+              <div style={{ width: `${progress}%`, height: "100%", background: "#f9ff00", transition: "width 100ms linear" }} />
             </div>
           )}
+
+          <p style={{ textAlign: "center", fontSize: "11px", marginTop: "8px", opacity: 0.8 }}>
+            {isPro ? "Upload quality: HD, no watermark" : "Upload quality: SD, watermark on. Go Pro for HD."}
+          </p>
+          {!piUser && (
+            <p style={{ textAlign: "center", fontSize: "11px", marginTop: "8px", opacity: 0.7 }}>
+              Connect your Pi wallet to post and earn
+            </p>
+          )}
         </div>
-      </div>
+      </section>
 
-      <ProCard isPro={isPro} busy={proBusy} onGoPro={goPro} />
+      <ProCard isPro={isPro} busy={isProBusy} onGoPro={goPro} />
 
-      <footer style={{ marginTop: "32px", display: "flex", justifyContent: "center", gap: "16px", fontSize: "12px" }}>
-        <Link href="/privacy" style={{ color: "#c4b5fd" }}>Privacy</Link>
-        <Link href="/terms" style={{ color: "#c4b5fd" }}>Terms</Link>
+      <p role="status" aria-live="polite" style={{ marginTop: "24px", minHeight: "20px", textAlign: "center", fontSize: "14px" }}>
+        {message}
+      </p>
+
+      <footer style={{ marginTop: "16px" }}>
+        <nav aria-label="Legal" style={{ display: "flex", justifyContent: "center", gap: "16px", fontSize: "12px" }}>
+          <Link href="/privacy" style={{ color: "#c4b5fd" }}>Privacy</Link>
+          <Link href="/terms" style={{ color: "#c4b5fd" }}>Terms</Link>
+        </nav>
       </footer>
-    </div>
+    </main>
   );
 }

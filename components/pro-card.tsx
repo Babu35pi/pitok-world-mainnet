@@ -9,7 +9,7 @@ type ProCardProps = {
 };
 
 export function ProCard({ isPro, busy, onGoPro }: ProCardProps) {
-  const buttonLabel = isPro ? "Pro active ✔" : busy ? "Waiting for Pi wallet..." : "Go Pro";
+  const buttonLabel = isPro ? "Pro active" : busy ? "Waiting for Pi wallet..." : "Go Pro";
 
   return (
     <section
