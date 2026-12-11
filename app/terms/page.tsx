@@ -21,12 +21,12 @@ export default function TermsPage() {
 
         <h2 style={{ fontWeight: 800, fontSize: "18px", marginTop: "24px" }}>PiTok Pro</h2>
         <p>
-          PiTok Pro costs 2 Test-Pi per month and includes a 7-day free trial. Pro unlocks HD uploads, no
+          PiTok Pro costs 2 Pi per month. Each payment unlocks Pro for 30 days. Pro unlocks HD uploads, no
           watermark on your videos, and a verified badge.
         </p>
         <p>
-          Pro is a subscription processed by the Pi Network. Renewals and payments follow the terms shown when
-          you subscribe.
+          Payments are processed by the Pi Network. Pro does not renew automatically; you pay again when you
+          want to continue.
         </p>
 
         <h2 style={{ fontWeight: 800, fontSize: "18px", marginTop: "24px" }}>Changes</h2>

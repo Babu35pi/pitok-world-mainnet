@@ -19,20 +19,14 @@ export default function PrivacyPage() {
           your account in the app.
         </p>
         <p>
-          If you subscribe to PiTok Pro, your Pi wallet address is used to create the subscription on the Pi
-          Network.
-        </p>
-
-        <h2 style={{ fontWeight: 800, fontSize: "18px", marginTop: "24px" }}>Pro status on your device</h2>
-        <p>
-          Whether your account is Pro is saved in your browser&apos;s local storage so it stays active after you
-          refresh the page. Clearing your browser&apos;s site data removes this status.
+          Your videos, likes, follows, comments, and Pro status are stored on PiTok&apos;s servers so they stay
+          available when you sign in again.
         </p>
 
         <h2 style={{ fontWeight: 800, fontSize: "18px", marginTop: "24px" }}>Payments</h2>
         <p>
-          Subscription payments are processed by the Pi Network. Their handling of payment data is governed by
-          Pi Network&apos;s own policies.
+          Pro payments are processed by the Pi Network. Their handling of payment data is governed by Pi
+          Network&apos;s own policies.
         </p>
 
         <p style={{ marginTop: "32px" }}>
