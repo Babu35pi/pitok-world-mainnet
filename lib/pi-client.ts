@@ -53,7 +53,7 @@ function getPiSdk(): PiSdk {
 }
 
 export function initPiSdk(): void {
-  (window as unknown as { Pi?: PiSdk }).Pi?.init({ version: "2.0", sandbox: true });
+  (window as unknown as { Pi?: PiSdk }).Pi?.init({ version: "2.0", sandbox: false });
 }
 
 export async function connectPi(): Promise<{ session: PiSession; status: ProStatus }> {
