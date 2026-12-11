@@ -33,3 +33,30 @@ export function requireString(body: Record<string, unknown>, key: string, maxLen
   }
   return value.trim();
 }
+
+export function optionalString(body: Record<string, unknown>, key: string, maxLength: number): string | undefined {
+  const value = body[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.length > maxLength) {
+    throw new HttpError(400, `Invalid ${key}.`);
+  }
+  return value;
+}
+
+export function optionalBoolean(body: Record<string, unknown>, key: string): boolean | undefined {
+  const value = body[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") {
+    throw new HttpError(400, `Invalid ${key}.`);
+  }
+  return value;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function requireUuid(value: string): string {
+  if (!UUID_PATTERN.test(value)) {
+    throw new HttpError(400, "Invalid id.");
+  }
+  return value;
+}

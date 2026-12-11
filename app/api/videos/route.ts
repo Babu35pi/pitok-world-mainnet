@@ -3,20 +3,47 @@ import { HttpError, jsonError, readJsonBody, requireString } from "../../../lib/
 import { verifyPiAccessToken } from "../../../lib/pi-server";
 import { toProStatus, upsertProfile } from "../../../lib/pitok-db";
 import { getAdminClient } from "../../../lib/supabase/admin";
-import { VIDEO_BUCKET } from "../../../lib/videos";
+import {
+  VIDEO_BUCKET,
+  isVideoCategory,
+  parseVideoTags,
+  sanitizeSearchTerm,
+} from "../../../lib/videos";
 
 export const dynamic = "force-dynamic";
 
-const VIDEO_FEED_COLUMNS = "id, owner_username, title, video_url, quality, created_at";
+const VIDEO_FEED_COLUMNS =
+  "id, owner_pi_uid, owner_username, title, video_url, quality, category, tags, likes_count, comments_count, created_at";
 const STORED_FILE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(mp4|mov|webm)$/;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { data, error } = await getAdminClient()
+    const params = new URL(request.url).searchParams;
+    let query = getAdminClient()
       .from("videos")
       .select(VIDEO_FEED_COLUMNS)
       .order("created_at", { ascending: false })
       .limit(50);
+
+    const search = sanitizeSearchTerm(params.get("q") ?? "");
+    if (search) {
+      query = query.ilike("title", `%${search}%`);
+    }
+
+    const category = params.get("category");
+    if (category) {
+      if (!isVideoCategory(category)) throw new HttpError(400, "Unknown category.");
+      query = query.eq("category", category);
+    }
+
+    const tag = params.get("tag");
+    if (tag) {
+      const [normalizedTag] = parseVideoTags([tag]) ?? [];
+      if (!normalizedTag) throw new HttpError(400, "Unknown tag.");
+      query = query.contains("tags", [normalizedTag]);
+    }
+
+    const { data, error } = await query;
     if (error) throw error;
     return NextResponse.json({ videos: data });
   } catch (error) {
@@ -30,6 +57,11 @@ export async function POST(request: Request) {
     const user = await verifyPiAccessToken(requireString(body, "accessToken", 4096));
     const title = requireString(body, "title", 120);
     const storagePath = requireString(body, "storagePath", 200);
+
+    const category = body.category ?? "general";
+    if (!isVideoCategory(category)) throw new HttpError(400, "Invalid category.");
+    const tags = parseVideoTags(body.tags);
+    if (tags === null) throw new HttpError(400, "Invalid tags.");
 
     const [ownerFolder, fileName, ...extraSegments] = storagePath.split("/");
     if (
@@ -62,6 +94,8 @@ export async function POST(request: Request) {
         storage_path: storagePath,
         video_url: publicUrl.publicUrl,
         quality: toProStatus(profile).isPro ? "hd" : "sd",
+        category,
+        tags,
       })
       .select(VIDEO_FEED_COLUMNS)
       .single();

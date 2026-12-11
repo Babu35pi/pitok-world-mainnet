@@ -1,4 +1,9 @@
-import type { Video } from "./videos";
+import type { Video, VideoCategory } from "./videos";
+
+export type VideoDetails = {
+  category: VideoCategory;
+  tags: string[];
+};
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {
   const response = await fetch(url, {
@@ -13,12 +18,17 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
   return data;
 }
 
-export async function fetchVideos(url: string): Promise<Video[]> {
+export async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
-    throw new Error("Could not load videos.");
+    throw new Error(data.error ?? "Request failed. Please try again.");
   }
-  const data = (await response.json()) as { videos: Video[] };
+  return data;
+}
+
+export async function fetchVideos(url: string): Promise<Video[]> {
+  const data = await getJson<{ videos: Video[] }>(url);
   return data.videos;
 }
 
@@ -26,6 +36,7 @@ export async function uploadVideo(
   accessToken: string,
   file: File,
   title: string,
+  details: VideoDetails,
   onProgress: (percent: number) => void,
 ): Promise<Video> {
   const { path, signedUrl } = await postJson<{ path: string; signedUrl: string }>("/api/videos/upload-url", {
@@ -33,7 +44,13 @@ export async function uploadVideo(
     contentType: file.type,
   });
   await putFile(signedUrl, file, onProgress);
-  return postJson<Video>("/api/videos", { accessToken, storagePath: path, title });
+  return postJson<Video>("/api/videos", {
+    accessToken,
+    storagePath: path,
+    title,
+    category: details.category,
+    tags: details.tags,
+  });
 }
 
 function putFile(url: string, file: File, onProgress: (percent: number) => void): Promise<void> {
