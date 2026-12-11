@@ -1,0 +1,59 @@
+import type { Video } from "./videos";
+
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) {
+    throw new Error(data.error ?? "Request failed. Please try again.");
+  }
+  return data;
+}
+
+export async function fetchVideos(url: string): Promise<Video[]> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error("Could not load videos.");
+  }
+  const data = (await response.json()) as { videos: Video[] };
+  return data.videos;
+}
+
+export async function uploadVideo(
+  accessToken: string,
+  file: File,
+  title: string,
+  onProgress: (percent: number) => void,
+): Promise<Video> {
+  const { path, signedUrl } = await postJson<{ path: string; signedUrl: string }>("/api/videos/upload-url", {
+    accessToken,
+    contentType: file.type,
+  });
+  await putFile(signedUrl, file, onProgress);
+  return postJson<Video>("/api/videos", { accessToken, storagePath: path, title });
+}
+
+function putFile(url: string, file: File, onProgress: (percent: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Type", file.type);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve();
+      } else {
+        reject(new Error("Upload failed. Please try again."));
+      }
+    };
+    request.onerror = () => reject(new Error("Upload failed. Please try again."));
+    request.send(file);
+  });
+}

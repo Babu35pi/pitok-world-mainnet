@@ -1,4 +1,4 @@
-import { PITOK_PRO_PRICE, PITOK_PRO_TRIAL } from "../lib/pro-subscription";
+import { PITOK_PRO_PRICE_LABEL } from "../lib/pitok-pro";
 
 const PRO_FEATURES = ["HD uploads", "No watermark on your videos", "Verified badge"];
 
@@ -20,7 +20,7 @@ export function ProCard({ isPro, busy, onGoPro }: ProCardProps) {
         Pitok Pro
       </h2>
       <p style={{ textAlign: "center", fontSize: "13px", opacity: 0.8, marginTop: "6px" }}>
-        {PITOK_PRO_PRICE} · {PITOK_PRO_TRIAL}
+        {PITOK_PRO_PRICE_LABEL}
       </p>
       <ul style={{ margin: "12px 0", paddingLeft: "20px", fontSize: "14px", lineHeight: 1.6 }}>
         {PRO_FEATURES.map((feature) => (
