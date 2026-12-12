@@ -1,1 +1,16 @@
-/* The layout imports this file; PiTok styles are inline, so no global rules are needed yet. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 11 11 15;
+  --foreground: 255 255 255;
+  --surface: 30 30 40;
+  --primary: 124 58 237;
+  --accent: 250 204 21;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+  -webkit-tap-highlight-color: transparent;
+}

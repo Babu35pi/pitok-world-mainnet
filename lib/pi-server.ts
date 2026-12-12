@@ -11,7 +11,7 @@ export type PiPayment = {
   identifier: string;
   user_uid: string;
   amount: number;
-  metadata?: { product?: string } | null;
+  metadata?: { product?: string; videoId?: string } | null;
   status: {
     developer_approved: boolean;
     transaction_verified: boolean;
@@ -36,6 +36,17 @@ export async function verifyPiAccessToken(accessToken: string): Promise<PiUser> 
     throw new HttpError(401, "Your Pi session could not be verified. Connect Pi again.");
   }
   return { uid: me.uid, username: me.username };
+}
+
+export async function verifyOptionalViewer(request: Request): Promise<PiUser | null> {
+  const header = request.headers.get("authorization");
+  const accessToken = header?.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+  if (!accessToken) return null;
+  try {
+    return await verifyPiAccessToken(accessToken);
+  } catch {
+    return null;
+  }
 }
 
 async function piRequest<T>(path: string, options: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {

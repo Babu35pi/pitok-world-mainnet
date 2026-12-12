@@ -1,15 +1,21 @@
 import { getAdminClient } from "./supabase/admin";
 import type { PiUser } from "./pi-server";
 import { PITOK_PRO_DAYS, type ProStatus } from "./pitok-pro";
+import type { VideoComment } from "./videos";
 
-type ProfileRow = {
+export type ProfileRow = {
   pi_uid: string;
   username: string;
+  display_name: string | null;
+  bio: string | null;
   is_pro: boolean;
   pro_until: string | null;
 };
 
-const PROFILE_COLUMNS = "pi_uid, username, is_pro, pro_until";
+export type ProfileDetailsInput = { displayName: string | null; bio: string | null };
+
+const PROFILE_COLUMNS = "pi_uid, username, display_name, bio, is_pro, pro_until";
+const COMMENT_COLUMNS = "id, username, body, created_at";
 
 export function toProStatus(profile: Pick<ProfileRow, "is_pro" | "pro_until">): ProStatus {
   const isPro = profile.is_pro && profile.pro_until !== null && Date.parse(profile.pro_until) > Date.now();
@@ -27,6 +33,29 @@ export async function upsertProfile(user: PiUser): Promise<ProfileRow> {
     .single();
   if (error) throw error;
   return data as ProfileRow;
+}
+
+export async function updateProfileDetails(piUid: string, details: ProfileDetailsInput): Promise<ProfileRow> {
+  const { data, error } = await getAdminClient()
+    .from("profiles")
+    .update({ display_name: details.displayName, bio: details.bio, updated_at: new Date().toISOString() })
+    .eq("pi_uid", piUid)
+    .select(PROFILE_COLUMNS)
+    .single();
+  if (error) throw error;
+  return data as ProfileRow;
+}
+
+export async function getProfileDisplayNames(piUids: string[]): Promise<Map<string, string | null>> {
+  const names = new Map<string, string | null>();
+  if (piUids.length === 0) return names;
+
+  const { data, error } = await getAdminClient().from("profiles").select("pi_uid, display_name").in("pi_uid", piUids);
+  if (error) throw error;
+  for (const row of (data ?? []) as { pi_uid: string; display_name: string | null }[]) {
+    names.set(row.pi_uid, row.display_name);
+  }
+  return names;
 }
 
 export async function getProStatus(piUid: string): Promise<ProStatus> {
@@ -71,6 +100,82 @@ export async function completeProPayment(paymentId: string, txid: string): Promi
   return toProStatus(row);
 }
 
-export async function getVideoProfileStatus(user: PiUser): Promise<ProStatus> {
-  return toProStatus(await upsertProfile(user));
+export async function recordTip(input: {
+  paymentId: string;
+  videoId: string;
+  fromPiUid: string;
+  amount: number;
+}): Promise<void> {
+  const { error } = await getAdminClient()
+    .from("tips")
+    .upsert(
+      {
+        payment_id: input.paymentId,
+        video_id: input.videoId,
+        from_pi_uid: input.fromPiUid,
+        amount: input.amount,
+      },
+      { onConflict: "payment_id", ignoreDuplicates: true },
+    );
+  if (error) throw error;
+}
+
+export async function videoExists(videoId: string): Promise<boolean> {
+  const { data, error } = await getAdminClient().from("videos").select("id").eq("id", videoId).maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
+export async function getLikedVideoIds(piUid: string, videoIds: string[]): Promise<Set<string>> {
+  if (videoIds.length === 0) return new Set();
+
+  const { data, error } = await getAdminClient()
+    .from("video_likes")
+    .select("video_id")
+    .eq("pi_uid", piUid)
+    .in("video_id", videoIds);
+  if (error) throw error;
+  return new Set((data ?? []).map((row) => (row as { video_id: string }).video_id));
+}
+
+export async function setVideoLike(
+  piUid: string,
+  videoId: string,
+  liked: boolean,
+): Promise<{ liked: boolean; likeCount: number }> {
+  const admin = getAdminClient();
+  if (liked) {
+    const { error } = await admin
+      .from("video_likes")
+      .upsert({ video_id: videoId, pi_uid: piUid }, { onConflict: "video_id,pi_uid", ignoreDuplicates: true });
+    if (error) throw error;
+  } else {
+    const { error } = await admin.from("video_likes").delete().eq("video_id", videoId).eq("pi_uid", piUid);
+    if (error) throw error;
+  }
+
+  const { data, error } = await admin.from("videos").select("like_count").eq("id", videoId).single();
+  if (error) throw error;
+  return { liked, likeCount: (data as { like_count: number }).like_count };
+}
+
+export async function listVideoComments(videoId: string): Promise<VideoComment[]> {
+  const { data, error } = await getAdminClient()
+    .from("video_comments")
+    .select(COMMENT_COLUMNS)
+    .eq("video_id", videoId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return (data ?? []) as VideoComment[];
+}
+
+export async function addVideoComment(user: PiUser, videoId: string, body: string): Promise<VideoComment> {
+  const { data, error } = await getAdminClient()
+    .from("video_comments")
+    .insert({ video_id: videoId, pi_uid: user.uid, username: user.username, body })
+    .select(COMMENT_COLUMNS)
+    .single();
+  if (error) throw error;
+  return data as VideoComment;
 }

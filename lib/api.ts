@@ -33,3 +33,13 @@ export function requireString(body: Record<string, unknown>, key: string, maxLen
   }
   return value.trim();
 }
+
+export function optionalText(body: Record<string, unknown>, key: string, maxLength: number): string | null {
+  const value = body[key];
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || value.length > maxLength) {
+    throw new HttpError(400, `Invalid ${key}.`);
+  }
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? null : trimmed;
+}

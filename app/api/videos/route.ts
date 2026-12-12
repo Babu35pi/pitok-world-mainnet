@@ -1,24 +1,38 @@
 import { NextResponse } from "next/server";
 import { HttpError, jsonError, readJsonBody, requireString } from "../../../lib/api";
-import { verifyPiAccessToken } from "../../../lib/pi-server";
-import { toProStatus, upsertProfile } from "../../../lib/pitok-db";
+import { verifyOptionalViewer, verifyPiAccessToken } from "../../../lib/pi-server";
+import { getLikedVideoIds, getProfileDisplayNames, toProStatus, upsertProfile } from "../../../lib/pitok-db";
 import { getAdminClient } from "../../../lib/supabase/admin";
-import { VIDEO_BUCKET } from "../../../lib/videos";
+import { VIDEO_BUCKET, VIDEO_COLUMNS, toPublicVideo, type VideoRow } from "../../../lib/videos";
 
 export const dynamic = "force-dynamic";
 
-const VIDEO_FEED_COLUMNS = "id, owner_username, title, video_url, quality, created_at";
 const STORED_FILE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(mp4|mov|webm)$/;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const viewer = await verifyOptionalViewer(request);
     const { data, error } = await getAdminClient()
       .from("videos")
-      .select(VIDEO_FEED_COLUMNS)
+      .select(VIDEO_COLUMNS)
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw error;
-    return NextResponse.json({ videos: data });
+
+    const rows = (data ?? []) as VideoRow[];
+    const [ownerNames, likedIds] = await Promise.all([
+      getProfileDisplayNames(Array.from(new Set(rows.map((row) => row.owner_pi_uid)))),
+      viewer ? getLikedVideoIds(viewer.uid, rows.map((row) => row.id)) : new Set<string>(),
+    ]);
+
+    return NextResponse.json({
+      videos: rows.map((row) =>
+        toPublicVideo(row, {
+          ownerDisplayName: ownerNames.get(row.owner_pi_uid) ?? null,
+          likedByMe: likedIds.has(row.id),
+        }),
+      ),
+    });
   } catch (error) {
     return jsonError(error);
   }
@@ -63,14 +77,17 @@ export async function POST(request: Request) {
         video_url: publicUrl.publicUrl,
         quality: toProStatus(profile).isPro ? "hd" : "sd",
       })
-      .select(VIDEO_FEED_COLUMNS)
+      .select(VIDEO_COLUMNS)
       .single();
     if (error) {
       if (error.code === "23505") throw new HttpError(409, "This video was already posted.");
       throw error;
     }
 
-    return NextResponse.json(data, { status: 201 });
+    return NextResponse.json(
+      toPublicVideo(data as VideoRow, { ownerDisplayName: profile.display_name, likedByMe: false }),
+      { status: 201 },
+    );
   } catch (error) {
     return jsonError(error);
   }

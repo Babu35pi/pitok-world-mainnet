@@ -1,29 +1,26 @@
-import { PITOK_PRO_PRICE_LABEL } from "../lib/pitok-pro";
+"use client";
 
-const PRO_FEATURES = ["HD uploads", "No watermark on your videos", "Verified badge"];
+import { PITOK_PRO_AMOUNT } from "../lib/pitok-pro";
+import type { Messages } from "../lib/i18n";
 
 type ProCardProps = {
+  t: Messages;
   isPro: boolean;
   busy: boolean;
   onGoPro: () => void;
 };
 
-export function ProCard({ isPro, busy, onGoPro }: ProCardProps) {
-  const buttonLabel = isPro ? "Pro active" : busy ? "Waiting for Pi wallet..." : "Go Pro";
+export function ProCard({ t, isPro, busy, onGoPro }: ProCardProps) {
+  const buttonLabel = isPro ? t.pro.active : busy ? t.pro.waiting : t.pro.buy;
 
   return (
-    <section
-      aria-labelledby="pro-heading"
-      style={{ marginTop: "24px", background: "#111", padding: "20px", borderRadius: "20px" }}
-    >
-      <h2 id="pro-heading" style={{ textAlign: "center", fontSize: "18px", fontWeight: 900 }}>
-        Pitok Pro
+    <section aria-labelledby="pro-heading" className="rounded-3xl bg-surface p-5">
+      <h2 id="pro-heading" className="text-2xl font-black">
+        {t.pro.title}
       </h2>
-      <p style={{ textAlign: "center", fontSize: "13px", opacity: 0.8, marginTop: "6px" }}>
-        {PITOK_PRO_PRICE_LABEL}
-      </p>
-      <ul style={{ margin: "12px 0", paddingLeft: "20px", fontSize: "14px", lineHeight: 1.6 }}>
-        {PRO_FEATURES.map((feature) => (
+      <p className="mt-1 text-lg text-foreground/80">{t.pro.price(PITOK_PRO_AMOUNT)}</p>
+      <ul className="mt-3 list-disc space-y-1 pl-6 text-lg">
+        {t.pro.features.map((feature) => (
           <li key={feature}>{feature}</li>
         ))}
       </ul>
@@ -31,15 +28,7 @@ export function ProCard({ isPro, busy, onGoPro }: ProCardProps) {
         type="button"
         onClick={onGoPro}
         disabled={busy || isPro}
-        style={{
-          width: "100%",
-          padding: "14px",
-          borderRadius: "30px",
-          border: "none",
-          background: "linear-gradient(90deg,#f9ff00,#a855f7)",
-          fontWeight: 900,
-          opacity: busy || isPro ? 0.6 : 1,
-        }}
+        className="mt-4 h-16 w-full rounded-2xl bg-accent text-xl font-black text-background disabled:opacity-60"
       >
         {buttonLabel}
       </button>
