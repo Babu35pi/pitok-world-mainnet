@@ -4,6 +4,8 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Terms of Service | PiTok",
   description: "Terms for using PiTok video, creator, Pi payment and moderation features.",
+  alternates: { canonical: "/terms" },
+  openGraph: { type: "article", url: "/terms", title: "Terms of Service | PiTok" },
 };
 
 export default function TermsPage() {
