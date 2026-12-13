@@ -4,6 +4,8 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Privacy Policy | PiTok",
   description: "How PiTok handles Pi account details, videos, interactions, creator earnings and payment status.",
+  alternates: { canonical: "/privacy" },
+  openGraph: { type: "article", url: "/privacy", title: "Privacy Policy | PiTok" },
 };
 
 export default function PrivacyPage() {

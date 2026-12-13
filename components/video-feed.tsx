@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import useSWR, { mutate } from "swr";
 import { Heart, MessageCircle, MoreHorizontal, Radio, Share2, Sparkles, UserRoundPlus } from "lucide-react";
 import { payForCreator, PaymentCancelledError, type PiSession } from "../lib/pi-client";
+import { CANONICAL_SITE_URL } from "../lib/site-url";
 import type { Video } from "../lib/videos";
 import { postJson, fetchVideos } from "../lib/videos-client";
 import { VIDEOS_FEED_KEY } from "../lib/videos";
@@ -138,7 +139,9 @@ function VideoCard({ video, accessToken, language, onRequireAuth, onMessage }: {
   };
 
   const share = async () => {
-    const url = `${window.location.origin}/?video=${encodeURIComponent(video.id)}`;
+    const shareUrl = new URL("/", CANONICAL_SITE_URL);
+    shareUrl.searchParams.set("video", video.id);
+    const url = shareUrl.toString();
     try {
       if (navigator.share) await navigator.share({ title: video.title, url });
       else if (navigator.clipboard) { await navigator.clipboard.writeText(url); onMessage("Video link copied."); }
