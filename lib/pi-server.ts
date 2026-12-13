@@ -11,7 +11,7 @@ export type PiPayment = {
   identifier: string;
   user_uid: string;
   amount: number;
-  metadata?: { product?: string } | null;
+  metadata?: { product?: string; videoId?: string; tipAmount?: number } | null;
   status: {
     developer_approved: boolean;
     transaction_verified: boolean;
