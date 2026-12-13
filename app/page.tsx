@@ -38,6 +38,10 @@ export default function Home() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const initialize = () => {
       if (cancelled) return;
+      if (!isPiBrowser()) {
+        setPiSdkAvailable(false);
+        return;
+      }
       try {
         if (initPiSdk()) {
           setPiSdkAvailable(isPiBrowser());
@@ -140,7 +144,7 @@ export default function Home() {
       {message && <p className={`global-status ${messageTone}`} role={messageTone === "error" ? "alert" : "status"} aria-live={messageTone === "error" ? "assertive" : "polite"}>{message}</p>}
       <footer className="site-footer"><span>PiTok · <strong className="mainnet-badge">PI MAINNET</strong></span><nav aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms & standards</Link></nav></footer>
       <nav className="bottom-nav" aria-label="App navigation">
-        {navItems.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`bottom-nav-item${screen === id ? " selected" : ""}`} aria-current={screen === id ? "page" : undefined} onClick={() => setScreen(id)}>
+        {navItems.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`bottom-nav-item${screen === id ? " selected" : ""}`} aria-current={screen === id ? "page" : undefined} onClick={() => { setScreen(id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
           <span className={`nav-icon${id === "upload" ? " nav-upload" : ""}`}><Icon size={21} aria-hidden="true" /></span><span>{label}</span>
         </button>)}
       </nav>

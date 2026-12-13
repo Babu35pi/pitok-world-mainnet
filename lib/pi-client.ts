@@ -59,6 +59,7 @@ export function isPiBrowser(): boolean {
 }
 
 export function initPiSdk(): boolean {
+  if (!isPiBrowser()) return false;
   const Pi = (window as unknown as { Pi?: PiSdk }).Pi;
   if (!Pi) return false;
 

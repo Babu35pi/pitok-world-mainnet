@@ -238,7 +238,7 @@ body { padding-bottom: 75px; }
   body { padding-bottom: 82px; }
 }
 
-.topbar { min-height: 68px; justify-content: space-between; gap: 12px; }
+.topbar { position: sticky; top: 0; z-index: 9; min-height: 68px; justify-content: space-between; gap: 12px; background: var(--background); }
 .top-actions { display: flex; align-items: center; gap: 8px; margin-left: 0; }
 .language-button { min-height: 44px; margin: 0; padding: 8px 12px; border-radius: 9px; font-size: 13px; }
 .account-chip { min-height: 44px; padding: 8px 12px; font-size: 13px; }
