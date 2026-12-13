@@ -47,11 +47,13 @@ export async function POST(request: Request) {
     }
 
     if (!payment.status.developer_completed && payment.transaction?.txid) {
-      payment = await completePiPayment(paymentId, payment.transaction.txid);
+      await completePiPayment(paymentId, payment.transaction.txid);
     }
 
+    payment = await fetchPiPayment(paymentId);
+    assertProPayment(payment, user.uid);
     const txid = payment.transaction?.txid;
-    if (!payment.status.developer_completed || !txid) {
+    if (!payment.status.developer_completed || !payment.status.transaction_verified || !payment.transaction?.verified || !txid) {
       return NextResponse.json({ status: "pending", ...(await getProStatus(user.uid)) });
     }
 

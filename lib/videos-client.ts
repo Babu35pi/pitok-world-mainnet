@@ -26,6 +26,8 @@ export async function uploadVideo(
   accessToken: string,
   file: File,
   title: string,
+  category: string,
+  tags: string,
   onProgress: (percent: number) => void,
 ): Promise<Video> {
   const { path, signedUrl } = await postJson<{ path: string; signedUrl: string }>("/api/videos/upload-url", {
@@ -33,7 +35,7 @@ export async function uploadVideo(
     contentType: file.type,
   });
   await putFile(signedUrl, file, onProgress);
-  return postJson<Video>("/api/videos", { accessToken, storagePath: path, title });
+  return postJson<Video>("/api/videos", { accessToken, storagePath: path, title, category, tags });
 }
 
 function putFile(url: string, file: File, onProgress: (percent: number) => void): Promise<void> {

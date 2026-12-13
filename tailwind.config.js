@@ -8,7 +8,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        pitok: "#f59e0b",
+        pitok: "#c6ef5c",
+        background: "#080b10",
       }
     }
   },

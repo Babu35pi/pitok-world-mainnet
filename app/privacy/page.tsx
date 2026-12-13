@@ -3,35 +3,37 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | PiTok",
-  description: "How PiTok handles your Pi account, subscription, and device data.",
+  description: "How PiTok handles Pi account details, videos, interactions, creator earnings and payment status.",
 };
 
 export default function PrivacyPage() {
   return (
-    <main style={{ minHeight: "100vh", background: "#000", color: "#fff", padding: "16px", fontFamily: "system-ui" }}>
-      <article style={{ maxWidth: "640px", margin: "0 auto", lineHeight: 1.6 }}>
-        <h1 style={{ fontWeight: 900, fontSize: "24px" }}>Privacy Policy</h1>
-        <p style={{ fontSize: "13px", opacity: 0.7 }}>Last updated: December 8, 2026</p>
-
-        <h2 style={{ fontWeight: 800, fontSize: "18px", marginTop: "24px" }}>Information we use</h2>
-        <p>
-          When you connect with Pi, PiTok receives your Pi username and an app-specific user ID so we can show
-          your account in the app.
-        </p>
-        <p>
-          Your videos, likes, follows, comments, and Pro status are stored on PiTok&apos;s servers so they stay
-          available when you sign in again.
-        </p>
-
-        <h2 style={{ fontWeight: 800, fontSize: "18px", marginTop: "24px" }}>Payments</h2>
-        <p>
-          Pro payments are processed by the Pi Network. Their handling of payment data is governed by Pi
-          Network&apos;s own policies.
-        </p>
-
-        <p style={{ marginTop: "32px" }}>
-          <Link href="/" style={{ color: "#c4b5fd" }}>Back to PiTok</Link>
-        </p>
+    <main className="legal-shell">
+      <article className="legal-article">
+        <Link className="legal-back" href="/">← PiTok</Link>
+        <p className="eyebrow">PI TOK · PRIVACY</p>
+        <h1>Privacy Policy</h1>
+        <p className="legal-updated">Last updated: December 13, 2026</p>
+        <p>This policy explains what PiTok processes when you use the video community and creator features. PiTok is an independent application and is not the Pi Network.</p>
+        <h2>Information we process</h2>
+        <p>When you connect through Pi Browser, PiTok receives your Pi username and Pi user identifier from Pi authentication. We use the identifier to associate your profile, videos, comments, likes, follows, reports, payment records and payout requests with your account. We do not receive or store your Pi wallet passphrase.</p>
+        <p>When you post, we store the video file in PiTok&apos;s video storage and store its title, category, tags, playback URL, creator identifier and upload quality in our database. You may also choose to submit a profile bio, comments, reports and creator settings.</p>
+        <h2>Payments and earnings</h2>
+        <p>Pi payments are initiated through the Pi SDK and verified server-to-server with the Pi Platform API. PiTok stores payment identifiers, transaction references, amounts, product type and settlement records needed to grant Pro access or calculate creator earnings. Payment processing and wallet activity are also subject to Pi Network&apos;s privacy terms.</p>
+        <p>Creator earnings are accounting records, not a wallet balance. Payout requests require manual review and are not automatically sent by this application.</p>
+        <h2>How we use information</h2>
+        <ul><li>To authenticate your Pi account and operate your profile.</li><li>To host and display videos and enable likes, comments, follows and search.</li><li>To verify Pi payments, manage Pro access and keep creator accounting records.</li><li>To review content reports and help protect the community.</li><li>To maintain, secure and troubleshoot the service.</li></ul>
+        <h2>Public content and safety</h2>
+        <p>Published videos, captions, tags, your Pi username, comments and visible interaction counts may be shown to other users. Do not post information you expect to remain private. Reports are available to authorized moderation workflows.</p>
+        <h2>Retention and your choices</h2>
+        <p>We retain account and transaction records for as long as needed to operate the service, resolve disputes, prevent abuse and meet applicable obligations. PiTok does not currently provide a self-service account or video deletion control. Contact the PiTok operator through the project&apos;s published support channel to request access, correction or deletion; some payment and safety records may need to be retained.</p>
+        <h2>Children and age</h2>
+        <p>PiTok is not intended for children. You must meet the legal age requirement applicable to you to publish content or use monetization features. The app records your age attestation; it does not independently verify your age or Pi KYC status.</p>
+        <h2>Security and changes</h2>
+        <p>We use server-side authentication checks and access controls for account operations, but no online service can guarantee absolute security. We may update this policy as the service changes. The date above indicates the latest revision.</p>
+        <h2>Contact</h2>
+        <p>For privacy questions or requests, contact the PiTok operator through the support channel provided with this app.</p>
+        <p className="legal-footnote">PiTok does not receive KYC status from the Pi authentication flow used by this app. KYC decisions are managed by Pi Network.</p>
       </article>
     </main>
   );

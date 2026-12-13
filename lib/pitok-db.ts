@@ -7,9 +7,12 @@ type ProfileRow = {
   username: string;
   is_pro: boolean;
   pro_until: string | null;
+  age_attested_at: string | null;
+  bio: string;
+  notifications_enabled: boolean;
 };
 
-const PROFILE_COLUMNS = "pi_uid, username, is_pro, pro_until";
+const PROFILE_COLUMNS = "pi_uid, username, is_pro, pro_until, age_attested_at, bio, notifications_enabled";
 
 export function toProStatus(profile: Pick<ProfileRow, "is_pro" | "pro_until">): ProStatus {
   const isPro = profile.is_pro && profile.pro_until !== null && Date.parse(profile.pro_until) > Date.now();

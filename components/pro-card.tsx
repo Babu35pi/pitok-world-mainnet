@@ -1,48 +1,19 @@
 import { PITOK_PRO_PRICE_LABEL } from "../lib/pitok-pro";
 
-const PRO_FEATURES = ["HD uploads", "No watermark on your videos", "Verified badge"];
+const PRO_FEATURES = ["HD uploads", "No watermark", "Verified creator badge"];
 
-type ProCardProps = {
-  isPro: boolean;
-  busy: boolean;
-  onGoPro: () => void;
-};
+type ProCardProps = { isPro: boolean; proUntil: string | null; busy: boolean; onGoPro: () => void };
 
-export function ProCard({ isPro, busy, onGoPro }: ProCardProps) {
-  const buttonLabel = isPro ? "Pro active" : busy ? "Waiting for Pi wallet..." : "Go Pro";
-
+export function ProCard({ isPro, proUntil, busy, onGoPro }: ProCardProps) {
+  const label = isPro ? "Active" : busy ? "Waiting for Pi wallet…" : "Get 30 days of Pro";
   return (
-    <section
-      aria-labelledby="pro-heading"
-      style={{ marginTop: "24px", background: "#111", padding: "20px", borderRadius: "20px" }}
-    >
-      <h2 id="pro-heading" style={{ textAlign: "center", fontSize: "18px", fontWeight: 900 }}>
-        Pitok Pro
-      </h2>
-      <p style={{ textAlign: "center", fontSize: "13px", opacity: 0.8, marginTop: "6px" }}>
-        {PITOK_PRO_PRICE_LABEL}
-      </p>
-      <ul style={{ margin: "12px 0", paddingLeft: "20px", fontSize: "14px", lineHeight: 1.6 }}>
-        {PRO_FEATURES.map((feature) => (
-          <li key={feature}>{feature}</li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        onClick={onGoPro}
-        disabled={busy || isPro}
-        style={{
-          width: "100%",
-          padding: "14px",
-          borderRadius: "30px",
-          border: "none",
-          background: "linear-gradient(90deg,#f9ff00,#a855f7)",
-          fontWeight: 900,
-          opacity: busy || isPro ? 0.6 : 1,
-        }}
-      >
-        {buttonLabel}
-      </button>
+    <section className="panel pro-card" aria-labelledby="pro-heading">
+      <p className="eyebrow">MEMBERSHIP</p>
+      <div className="panel-heading"><h2 id="pro-heading">PiTok Pro</h2>{isPro && <span className="pro-badge">ACTIVE</span>}</div>
+      <p className="pro-price">{PITOK_PRO_PRICE_LABEL}</p>
+      <ul>{PRO_FEATURES.map((feature) => <li key={feature}>{feature}</li>)}</ul>
+      <button type="button" className="button" onClick={onGoPro} disabled={busy || isPro}>{label}</button>
+      <p className="pro-expiry">{isPro && proUntil ? `Active until ${new Date(proUntil).toLocaleDateString()}.` : "One-time payment. Renew manually; no automatic charges."}</p>
     </section>
   );
 }
