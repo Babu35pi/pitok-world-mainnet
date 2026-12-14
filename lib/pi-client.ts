@@ -75,7 +75,7 @@ export async function initPiSdk(): Promise<boolean> {
 
   let initialization = initializedPiSdks.get(Pi);
   if (!initialization) {
-    initialization = Promise.resolve().then(() => Pi.init({ version: "2.0", sandbox: false }));
+    initialization = Promise.resolve().then(() => Pi.init({ version: "2.0", sandbox: process.env.NODE_ENV !== "production" }));
     initializedPiSdks.set(Pi, initialization);
     void initialization.catch(() => {
       if (initializedPiSdks.get(Pi) === initialization) initializedPiSdks.delete(Pi);
