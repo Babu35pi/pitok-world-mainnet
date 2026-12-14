@@ -4,6 +4,7 @@ export class HttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly headers?: Record<string, string>,
   ) {
     super(message);
     this.name = "HttpError";
@@ -12,7 +13,7 @@ export class HttpError extends Error {
 
 export function jsonError(error: unknown): NextResponse {
   if (error instanceof HttpError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
+    return NextResponse.json({ error: error.message }, { status: error.status, headers: error.headers });
   }
   console.error("[pitok] request failed:", error);
   return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });

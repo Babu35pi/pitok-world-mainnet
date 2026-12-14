@@ -3,6 +3,7 @@ import { HttpError, jsonError, readJsonBody, requireString } from "../../../../l
 import { verifyPiAccessToken, fetchPiPayment, approvePiPayment, completePiPayment, type PiPayment } from "../../../../lib/pi-server";
 import { getAdminClient } from "../../../../lib/supabase/admin";
 import { upsertProfile } from "../../../../lib/pitok-db";
+import { enforceRateLimit } from "../../../../lib/rate-limit";
 
 const PRODUCTS = {
   tip: { amount: 0.5 },
@@ -60,6 +61,9 @@ export async function POST(request: Request) {
     if (videoError) throw videoError;
     if (!video) throw new HttpError(404, "Video not found.");
     if (video.owner_pi_uid === user.uid) throw new HttpError(400, "You cannot purchase your own creator product.");
+    if (product === "tip" && !initialPayment.status.cancelled && !initialPayment.status.user_cancelled && !initialPayment.status.developer_approved) {
+      await enforceRateLimit("creator_tip", user.uid, paymentId);
+    }
 
     const payment = await verifyAndFinish(paymentId, initialPayment);
     if (payment.status.cancelled || payment.status.user_cancelled) {
