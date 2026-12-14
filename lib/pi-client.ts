@@ -25,7 +25,7 @@ type PiPaymentCallbacks = {
 };
 
 type PiSdk = {
-  init: (config: { version: string; sandbox: boolean }) => void;
+  init: (config: { version: string; sandbox: boolean }) => void | Promise<void>;
   authenticate: (
     scopes: string[],
     onIncompletePaymentFound: (payment: { identifier: string }) => void,
@@ -44,7 +44,7 @@ export class PaymentCancelledError extends Error {
   }
 }
 
-const initializedPiSdks = new WeakSet<object>();
+const initializedPiSdks = new WeakMap<object, Promise<void>>();
 
 function getPiSdk(): PiSdk {
   const Pi = (window as unknown as { Pi?: PiSdk }).Pi;
@@ -58,24 +58,43 @@ export function isPiBrowser(): boolean {
   return typeof navigator !== "undefined" && /PiBrowser/i.test(navigator.userAgent);
 }
 
-export function initPiSdk(): boolean {
+async function waitForPiSdk(timeoutMs = 5_000): Promise<PiSdk | null> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const Pi = (window as unknown as { Pi?: PiSdk }).Pi;
+    if (Pi) return Pi;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return (window as unknown as { Pi?: PiSdk }).Pi ?? null;
+}
+
+export async function initPiSdk(): Promise<boolean> {
   if (!isPiBrowser()) return false;
-  const Pi = (window as unknown as { Pi?: PiSdk }).Pi;
+  const Pi = await waitForPiSdk();
   if (!Pi) return false;
 
-  if (!initializedPiSdks.has(Pi)) {
-    Pi.init({ version: "2.0", sandbox: false });
-    initializedPiSdks.add(Pi);
+  let initialization = initializedPiSdks.get(Pi);
+  if (!initialization) {
+    initialization = Promise.resolve().then(() => Pi.init({ version: "2.0", sandbox: false }));
+    initializedPiSdks.set(Pi, initialization);
+    void initialization.catch(() => {
+      if (initializedPiSdks.get(Pi) === initialization) initializedPiSdks.delete(Pi);
+    });
   }
+  await initialization;
   return true;
+}
+
+async function getInitializedPiSdk(): Promise<PiSdk> {
+  if (!await initPiSdk()) throw new Error("Pi SDK is unavailable. Open in Pi Browser and try again.");
+  return getPiSdk();
 }
 
 export async function connectPi(): Promise<{ session: PiSession; status: ProStatus }> {
   if (!isPiBrowser()) throw new Error("Open in Pi Browser to connect");
 
   const incompletePaymentIds: string[] = [];
-  const Pi = getPiSdk();
-  if (!initPiSdk()) throw new Error("Pi sign-in is unavailable. Reopen Pi Browser and try again.");
+  const Pi = await getInitializedPiSdk();
 
   let authTimeout: ReturnType<typeof setTimeout> | undefined;
   const { accessToken } = await Promise.race([
@@ -110,7 +129,8 @@ export type CreatorPaymentResult = {
   platformFee?: number;
 };
 
-export function payForCreator(accessToken: string, videoId: string, product: CreatorProduct, amount: number = CREATOR_PRODUCT_PRICES[product]): Promise<CreatorPaymentResult> {
+export async function payForCreator(accessToken: string, videoId: string, product: CreatorProduct, amount: number = CREATOR_PRODUCT_PRICES[product]): Promise<CreatorPaymentResult> {
+  const Pi = await getInitializedPiSdk();
   return new Promise((resolve, reject) => {
     const settle = (paymentId: string) =>
       postJson<CreatorPaymentResult>("/api/creator/payments", { accessToken, paymentId })
@@ -120,7 +140,7 @@ export function payForCreator(accessToken: string, videoId: string, product: Cre
         })
         .catch(reject);
 
-    getPiSdk().createPayment(
+    Pi.createPayment(
       {
         amount,
         memo: product === "tip" ? "PiTok creator tip" : product === "download" ? "PiTok video download" : "PiTok featured placement for 24 hours",
@@ -136,7 +156,8 @@ export function payForCreator(accessToken: string, videoId: string, product: Cre
   });
 }
 
-export function payForPro(accessToken: string): Promise<ProStatus> {
+export async function payForPro(accessToken: string): Promise<ProStatus> {
+  const Pi = await getInitializedPiSdk();
   return new Promise((resolve, reject) => {
     const settle = (paymentId: string) =>
       reconcilePayment(accessToken, paymentId)
@@ -149,7 +170,7 @@ export function payForPro(accessToken: string): Promise<ProStatus> {
         })
         .catch(reject);
 
-    getPiSdk().createPayment(
+    Pi.createPayment(
       {
         amount: PITOK_PRO_AMOUNT,
         memo: `Pitok Pro: ${PITOK_PRO_DAYS} days`,
