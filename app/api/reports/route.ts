@@ -18,6 +18,9 @@ export async function POST(request: Request) {
       throw new HttpError(400, "Invalid report details.");
     }
     await upsertProfile(user);
+    const { data: video, error: videoError } = await getAdminClient().from("videos").select("id").eq("id", videoId).is("deleted_at", null).maybeSingle();
+    if (videoError) throw videoError;
+    if (!video) throw new HttpError(404, "Video not found.");
     const { error } = await getAdminClient().from("content_reports").insert({
       reporter_pi_uid: user.uid,
       video_id: videoId,

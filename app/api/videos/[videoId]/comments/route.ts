@@ -10,7 +10,11 @@ const COMMENT_COLUMNS = "id, username, body, created_at";
 export async function GET(_request: Request, { params }: { params: { videoId: string } }) {
   try {
     if (!UUID.test(params.videoId)) throw new HttpError(400, "Invalid video.");
-    const { data, error } = await getAdminClient()
+    const admin = getAdminClient();
+    const { data: video, error: videoError } = await admin.from("videos").select("id").eq("id", params.videoId).is("deleted_at", null).maybeSingle();
+    if (videoError) throw videoError;
+    if (!video) throw new HttpError(404, "Video not found.");
+    const { data, error } = await admin
       .from("comments")
       .select(COMMENT_COLUMNS)
       .eq("video_id", params.videoId)
@@ -31,6 +35,9 @@ export async function POST(request: Request, { params }: { params: { videoId: st
     const text = requireString(body, "body", 500).trim();
     if (text.length > 500) throw new HttpError(400, "Comments must be 500 characters or fewer.");
     await upsertProfile(user);
+    const { data: video, error: videoError } = await getAdminClient().from("videos").select("id").eq("id", params.videoId).is("deleted_at", null).maybeSingle();
+    if (videoError) throw videoError;
+    if (!video) throw new HttpError(404, "Video not found.");
     const { data, error } = await getAdminClient().rpc("add_video_comment", {
       p_video_id: params.videoId,
       p_pi_uid: user.uid,

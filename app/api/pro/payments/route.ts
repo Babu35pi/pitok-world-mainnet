@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { HttpError, jsonError, readJsonBody, requireString } from "../../../../lib/api";
 import {
-  approvePiPayment,
-  completePiPayment,
   fetchPiPayment,
+  hasVerifiedPiTransaction,
+  reconcilePiPayment,
   verifyPiAccessToken,
   type PiPayment,
 } from "../../../../lib/pi-server";
@@ -16,7 +16,8 @@ import {
 } from "../../../../lib/pitok-db";
 import { PITOK_PRO_AMOUNT, PITOK_PRO_PRODUCT } from "../../../../lib/pitok-pro";
 
-function assertProPayment(payment: PiPayment, piUid: string): void {
+function assertProPayment(payment: PiPayment, piUid: string, paymentId: string): void {
+  if (payment.identifier !== paymentId) throw new HttpError(502, "Pi returned a different payment than requested.");
   if (payment.user_uid !== piUid) {
     throw new HttpError(403, "This payment belongs to a different Pi account.");
   }
@@ -32,28 +33,28 @@ export async function POST(request: Request) {
     const paymentId = requireString(body, "paymentId", 128);
 
     await upsertProfile(user);
-    let payment = await fetchPiPayment(paymentId);
-    assertProPayment(payment, user.uid);
-    await recordPaymentAttempt(paymentId, user.uid, payment.amount);
+    const initialPayment = await fetchPiPayment(paymentId);
+    assertProPayment(initialPayment, user.uid, paymentId);
+    await recordPaymentAttempt(paymentId, user.uid, initialPayment.amount);
+
+    if (initialPayment.status.cancelled || initialPayment.status.user_cancelled) {
+      await setPaymentStatus(paymentId, "cancelled");
+      return NextResponse.json({ status: "cancelled", ...(await getProStatus(user.uid)) });
+    }
+
+    const payment = await reconcilePiPayment(paymentId, initialPayment, (current) => {
+      assertProPayment(current, user.uid, paymentId);
+    });
+    assertProPayment(payment, user.uid, paymentId);
 
     if (payment.status.cancelled || payment.status.user_cancelled) {
       await setPaymentStatus(paymentId, "cancelled");
       return NextResponse.json({ status: "cancelled", ...(await getProStatus(user.uid)) });
     }
+    if (payment.status.developer_approved) await setPaymentStatus(paymentId, "approved");
 
-    if (!payment.status.developer_approved) {
-      payment = await approvePiPayment(paymentId);
-      await setPaymentStatus(paymentId, "approved");
-    }
-
-    if (!payment.status.developer_completed && payment.transaction?.txid) {
-      await completePiPayment(paymentId, payment.transaction.txid);
-    }
-
-    payment = await fetchPiPayment(paymentId);
-    assertProPayment(payment, user.uid);
-    const txid = payment.transaction?.txid;
-    if (!payment.status.developer_completed || !payment.status.transaction_verified || !payment.transaction?.verified || !txid) {
+    const txid = hasVerifiedPiTransaction(payment) ? payment.transaction!.txid : null;
+    if (!payment.status.developer_approved || !payment.status.developer_completed || !txid) {
       return NextResponse.json({ status: "pending", ...(await getProStatus(user.uid)) });
     }
 

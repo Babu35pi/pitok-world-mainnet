@@ -86,3 +86,50 @@ export function completePiPayment(paymentId: string, txid: string): Promise<PiPa
     body: { txid },
   });
 }
+
+export function hasVerifiedPiTransaction(payment: PiPayment): boolean {
+  return payment.status?.transaction_verified === true
+    && payment.transaction?.verified === true
+    && typeof payment.transaction.txid === "string"
+    && payment.transaction.txid.trim().length > 0
+    && payment.transaction.txid.length <= 256;
+}
+
+export async function reconcilePiPayment(
+  paymentId: string,
+  initialPayment: PiPayment,
+  validate: (payment: PiPayment) => void,
+): Promise<PiPayment> {
+  let payment = initialPayment;
+  validate(payment);
+  if (payment.status.cancelled || payment.status.user_cancelled) return payment;
+
+  if (!payment.status.developer_approved) {
+    try {
+      await approvePiPayment(paymentId);
+    } catch (approvalError) {
+      payment = await fetchPiPayment(paymentId);
+      validate(payment);
+      if (!payment.status.developer_approved) throw approvalError;
+    }
+  }
+
+  payment = await fetchPiPayment(paymentId);
+  validate(payment);
+  if (payment.status.cancelled || payment.status.user_cancelled || !payment.status.developer_approved) return payment;
+  if (!hasVerifiedPiTransaction(payment)) return payment;
+
+  if (!payment.status.developer_completed) {
+    try {
+      await completePiPayment(paymentId, payment.transaction!.txid);
+    } catch (completionError) {
+      payment = await fetchPiPayment(paymentId);
+      validate(payment);
+      if (!payment.status.developer_completed) throw completionError;
+    }
+  }
+
+  payment = await fetchPiPayment(paymentId);
+  validate(payment);
+  return payment;
+}

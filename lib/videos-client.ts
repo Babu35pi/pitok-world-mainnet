@@ -1,20 +1,28 @@
 import type { Video } from "./videos";
 
-export async function postJson<T>(url: string, body: unknown): Promise<T> {
+async function sendJson<T>(url: string, method: "POST" | "DELETE", body: unknown): Promise<T> {
   const response = await fetch(url, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) {
-    throw new Error(data.error ?? "Request failed. Please try again.");
-  }
+  if (!response.ok) throw new Error(data.error ?? "Request failed. Please try again.");
   return data;
 }
 
-export async function fetchVideos(url: string): Promise<Video[]> {
-  const response = await fetch(url);
+export function postJson<T>(url: string, body: unknown): Promise<T> {
+  return sendJson<T>(url, "POST", body);
+}
+
+export function deleteJson<T>(url: string, body: unknown): Promise<T> {
+  return sendJson<T>(url, "DELETE", body);
+}
+
+export async function fetchVideos(url: string, accessToken: string | null = null): Promise<Video[]> {
+  const response = await fetch(url, {
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+  });
   if (!response.ok) {
     throw new Error("Could not load videos.");
   }

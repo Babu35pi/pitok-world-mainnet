@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import useSWR, { mutate } from "swr";
-import { Heart, MessageCircle, MoreHorizontal, Radio, Share2, Sparkles, UserRoundPlus } from "lucide-react";
+import { Ban, Heart, MessageCircle, MoreHorizontal, Radio, Share2, Sparkles, UserRoundPlus } from "lucide-react";
 import { payForCreator, PaymentCancelledError, type PiSession } from "../lib/pi-client";
 import { CANONICAL_SITE_URL } from "../lib/site-url";
 import type { Video } from "../lib/videos";
@@ -38,8 +38,8 @@ export function VideoFeed({ accessToken, sort, category, search, language, onReq
   const params = new URLSearchParams({ sort });
   if (category) params.set("category", category);
   if (search.trim()) params.set("q", search.trim());
-  const key = `${VIDEOS_FEED_KEY}?${params.toString()}`;
-  const { data: videos, error, isLoading } = useSWR(key, fetchVideos);
+  const key = [`${VIDEOS_FEED_KEY}?${params.toString()}`, accessToken] as const;
+  const { data: videos, error, isLoading } = useSWR(key, ([url, token]) => fetchVideos(url, token));
 
   return (
     <section className="feed-column" aria-labelledby="feed-heading">
@@ -130,11 +130,23 @@ function VideoCard({ video, accessToken, language, onRequireAuth, onMessage }: {
       const result = await payForCreator(session.accessToken, video.id, product, amount);
       if (result.status === "completed") {
         onMessage(product === "tip" ? "Tip received. Creator earnings were recorded." : "Feature payment recorded. Placement is pending moderation review.");
-        await mutate((key) => typeof key === "string" && key.startsWith(VIDEOS_FEED_KEY));
+        await mutate((key) => Array.isArray(key) && typeof key[0] === "string" && key[0].startsWith(VIDEOS_FEED_KEY));
       }
     } catch (error) {
       if (error instanceof PaymentCancelledError) onMessage("Pi payment cancelled.");
       else onMessage(error instanceof Error ? error.message : "Payment could not be completed.");
+    }
+  };
+
+  const blockCreator = async () => {
+    const session = accessToken ? { accessToken } : await onRequireAuth();
+    if (!session) return;
+    try {
+      await postJson("/api/blocks", { accessToken: session.accessToken, action: "block", targetPiUid: video.owner_pi_uid });
+      onMessage(language === "sw" ? `Umemzuia @${video.owner_username}; video zake zimefichwa.` : `Blocked @${video.owner_username}. Their videos are hidden from your feed.`);
+      await mutate((key) => Array.isArray(key) && typeof key[0] === "string" && key[0].startsWith(VIDEOS_FEED_KEY));
+    } catch (error) {
+      onMessage(error instanceof Error ? error.message : "Could not block this creator.");
     }
   };
 
@@ -185,6 +197,7 @@ function VideoCard({ video, accessToken, language, onRequireAuth, onMessage }: {
               <label className="menu-label" htmlFor={`tip-amount-${video.id}`}>{language === "sw" ? "Msaada wa ziada" : "Choose a tip amount"}</label>
               <div className="tip-controls"><select id={`tip-amount-${video.id}`} className="text-field" value={tipAmount} onChange={(event) => setTipAmount(Number(event.target.value))}><option value={0.1}>0.1 Pi</option><option value={0.5}>0.5 Pi</option><option value={1}>1 Pi</option></select><button type="button" onClick={() => void creatorPayment("tip", tipAmount)}>{language === "sw" ? "Tuma" : "Tip"}</button></div>
               <button type="button" onClick={() => void creatorPayment("feature", 1)}><Sparkles size={18} aria-hidden="true" /> {language === "sw" ? "Tangaza · 1 Pi" : "Feature for 24h · 1 Pi"}</button>
+              <button type="button" onClick={() => void blockCreator()}><Ban size={18} aria-hidden="true" /> {language === "sw" ? `Zuia @${video.owner_username}` : `Block @${video.owner_username}`}</button>
               <ReportForm videoId={video.id} accessToken={accessToken} onRequireAuth={onRequireAuth} onMessage={onMessage} />
             </div>
           </details>

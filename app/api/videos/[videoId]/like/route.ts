@@ -12,7 +12,11 @@ export async function POST(request: Request, { params }: { params: { videoId: st
     const body = await readJsonBody(request);
     const user = await verifyPiAccessToken(requireString(body, "accessToken", 4096));
     await upsertProfile(user);
-    const { data, error } = await getAdminClient().rpc("toggle_video_like", {
+    const admin = getAdminClient();
+    const { data: video, error: videoError } = await admin.from("videos").select("id").eq("id", params.videoId).is("deleted_at", null).maybeSingle();
+    if (videoError) throw videoError;
+    if (!video) throw new HttpError(404, "Video not found.");
+    const { data, error } = await admin.rpc("toggle_video_like", {
       p_video_id: params.videoId,
       p_pi_uid: user.uid,
     });
