@@ -9,7 +9,7 @@ import { ProfileScreen } from "../components/profile-screen";
 import { ProCard } from "../components/pro-card";
 import { UploadCard } from "../components/upload-card";
 import { VideoFeed } from "../components/video-feed";
-import { connectPi, initPiSdk, isPiBrowser, payForPro, PaymentCancelledError, type PiSession } from "../lib/pi-client";
+import { connectPi, initPiSdk, payForPro, PaymentCancelledError, type PiSession } from "../lib/pi-client";
 import type { ProStatus } from "../lib/pitok-pro";
 
 const NOT_PRO: ProStatus = { isPro: false, proUntil: null };
@@ -17,8 +17,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 type Screen = "home" | "upload" | "profile";
 
 const homeCopy = {
-  en: { eyebrow: "SHORT VIDEOS · PI COMMUNITY", title: "Watch. Post. Earn.", description: "Discover videos, share yours, and support creators.", login: "Continue with Pi", connecting: "Connecting to Pi…", loginHint: "One tap with your Pi account.", outside: "Open in Pi Browser to connect", home: "Home", post: "Post", profile: "Profile" },
-  sw: { eyebrow: "VIDEO FUPI · JAMII YA PI", title: "Tazama. Chapisha. Pata.", description: "Gundua video, shiriki zako, na uwasaidie wabunifu.", login: "Endelea kwa Pi", connecting: "Inaunganisha na Pi…", loginHint: "Gusa mara moja kwa akaunti yako ya Pi.", outside: "Fungua Pi Browser ili kuunganisha", home: "Nyumbani", post: "Chapisha", profile: "Wasifu" },
+  en: { eyebrow: "SHORT VIDEOS · PI COMMUNITY", title: "Watch. Post. Earn.", description: "Discover videos, share yours, and support creators.", login: "Continue with Pi", connecting: "Connecting to Pi…", initializing: "Initializing Pi SDK…", loginHint: "One tap with your Pi account.", outside: "Open in Pi Browser", home: "Home", post: "Post", profile: "Profile" },
+  sw: { eyebrow: "VIDEO FUPI · JAMII YA PI", title: "Tazama. Chapisha. Pata.", description: "Gundua video, shiriki zako, na uwasaidie wabunifu.", login: "Endelea kwa Pi", connecting: "Inaunganisha na Pi…", initializing: "Inaanzisha Pi SDK…", loginHint: "Gusa mara moja kwa akaunti yako ya Pi.", outside: "Open in Pi Browser", home: "Nyumbani", post: "Chapisha", profile: "Wasifu" },
 } as const;
 
 export default function Home() {
@@ -26,7 +26,8 @@ export default function Home() {
   const [pro, setPro] = useState<ProStatus>(NOT_PRO);
   const [isProBusy, setIsProBusy] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [piSdkAvailable, setPiSdkAvailable] = useState(false);
+  const [piSdkStatus, setPiSdkStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+  const piSdkAvailable = piSdkStatus === "ready";
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<"info" | "error">("info");
   const [screen, setScreen] = useState<Screen>("home");
@@ -34,29 +35,15 @@ export default function Home() {
 
   useEffect(() => {
     let cancelled = false;
-    let attempts = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const initialize = () => {
-      if (cancelled) return;
-      if (!isPiBrowser()) {
-        setPiSdkAvailable(false);
-        return;
-      }
-      try {
-        if (initPiSdk()) {
-          setPiSdkAvailable(isPiBrowser());
-          return;
-        }
-      } catch {
-        setPiSdkAvailable(false);
-      }
-      attempts += 1;
-      if (attempts < 50) timer = setTimeout(initialize, 100);
-    };
-    initialize();
+    void initPiSdk()
+      .then((available) => {
+        if (!cancelled) setPiSdkStatus(available ? "ready" : "unavailable");
+      })
+      .catch(() => {
+        if (!cancelled) setPiSdkStatus("unavailable");
+      });
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
     };
   }, []);
 
@@ -132,14 +119,14 @@ export default function Home() {
       {screen === "home" && <>
         <section className="welcome-strip" aria-labelledby="welcome-title">
           <div className="welcome-copy"><p className="eyebrow">{copy.eyebrow}</p><h1 id="welcome-title">{copy.title}</h1><p>{copy.description}</p></div>
-          {!session && <div className="login-callout"><button type="button" className="button pi-login-button" onClick={() => void connect()} disabled={connecting}><span className="pi-login-mark" aria-hidden="true">π</span>{connecting ? copy.connecting : copy.login}</button><p>{piSdkAvailable ? copy.loginHint : copy.outside}</p></div>}
+          {!session && <div className="login-callout" aria-busy={piSdkStatus === "loading"}><button type="button" className="button pi-login-button" onClick={() => void connect()} disabled={connecting || piSdkStatus !== "ready"}><span className="pi-login-mark" aria-hidden="true">π</span>{connecting ? copy.connecting : piSdkStatus === "loading" ? copy.initializing : copy.login}</button><p role="status" aria-live="polite">{piSdkStatus === "loading" ? copy.initializing : piSdkAvailable ? copy.loginHint : copy.outside}</p></div>}
         </section>
         <OnboardingCard language={language} />
         <div className="content-grid"><div className="primary-column"><VideoFeed accessToken={session?.accessToken ?? null} sort="recent" category={null} search="" language={language} onRequireAuth={connect} onMessage={showMessage} /></div></div>
       </>}
 
       {screen === "upload" && <section className="screen-content"><p className="eyebrow">{language === "en" ? "YOUR NEXT VIDEO" : "VIDEO YAKO INAYOFUATA"}</p><h1 className="screen-title">{language === "en" ? "Post a video" : "Chapisha video"}</h1><UploadCard accessToken={session?.accessToken ?? null} isPro={pro.isPro} language={language} /></section>}
-      {screen === "profile" && <section className="screen-content"><ProfileScreen accessToken={session?.accessToken ?? null} username={session?.username ?? null} language={language} piSdkAvailable={piSdkAvailable} connecting={connecting} onConnect={() => void connect()} onLogout={() => { setSession(null); setPro(NOT_PRO); showMessage(language === "sw" ? "Umetoka kwenye akaunti yako ya Pi." : "You are logged out."); setScreen("home"); }} onMessage={showMessage} />{session && <div className="profile-earnings"><CreatorPanel accessToken={session.accessToken} onRequireAuth={connect} onMessage={showMessage} /><ProCard isPro={pro.isPro} proUntil={pro.proUntil} busy={isProBusy} onGoPro={() => void goPro()} /></div>}</section>}
+      {screen === "profile" && <section className="screen-content"><ProfileScreen accessToken={session?.accessToken ?? null} username={session?.username ?? null} language={language} piSdkStatus={piSdkStatus} connecting={connecting} onConnect={() => void connect()} onLogout={() => { setSession(null); setPro(NOT_PRO); showMessage(language === "sw" ? "Umetoka kwenye akaunti yako ya Pi." : "You are logged out."); setScreen("home"); }} onMessage={showMessage} />{session && <div className="profile-earnings"><CreatorPanel accessToken={session.accessToken} onRequireAuth={connect} onMessage={showMessage} /><ProCard isPro={pro.isPro} proUntil={pro.proUntil} busy={isProBusy} onGoPro={() => void goPro()} /></div>}</section>}
 
       {message && <p className={`global-status ${messageTone}`} role={messageTone === "error" ? "alert" : "status"} aria-live={messageTone === "error" ? "assertive" : "polite"}>{message}</p>}
       <footer className="site-footer"><span>PiTok · <strong className="mainnet-badge">PI MAINNET</strong></span><nav aria-label="Legal"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms & standards</Link></nav></footer>

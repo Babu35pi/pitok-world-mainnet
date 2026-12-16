@@ -23,10 +23,16 @@ export type PiPayment = {
 };
 
 export async function verifyPiAccessToken(accessToken: string): Promise<PiUser> {
-  const response = await fetch(`${PI_API_BASE}/me`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${PI_API_BASE}/me`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
+    });
+  } catch {
+    throw new HttpError(504, "Pi sign-in could not be verified right now. Please try again.");
+  }
   if (!response.ok) {
     throw new HttpError(401, "Your Pi session expired. Connect Pi again.");
   }
@@ -44,15 +50,21 @@ async function piRequest<T>(path: string, options: { method?: "GET" | "POST"; bo
     throw new Error("PI_API_KEY is not set.");
   }
 
-  const response = await fetch(`${PI_API_BASE}${path}`, {
-    method: options.method ?? "GET",
-    headers: {
-      Authorization: `Key ${apiKey}`,
-      ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${PI_API_BASE}${path}`, {
+      method: options.method ?? "GET",
+      headers: {
+        Authorization: `Key ${apiKey}`,
+        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
+    });
+  } catch {
+    throw new HttpError(504, "Pi payment service is temporarily unavailable. Please retry.");
+  }
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 300);
     throw new Error(`Pi API ${path} failed with ${response.status}: ${detail}`);

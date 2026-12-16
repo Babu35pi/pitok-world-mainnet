@@ -9,9 +9,9 @@ type ProfileData = {
   profile: { username: string; bio: string; notificationsEnabled: boolean };
   videos: Video[];
 };
-type Props = { accessToken: string | null; username: string | null; language: "en" | "sw"; piSdkAvailable: boolean; connecting: boolean; onConnect: () => void; onLogout: () => void; onMessage: (message: string) => void };
+type Props = { accessToken: string | null; username: string | null; language: "en" | "sw"; piSdkStatus: "loading" | "ready" | "unavailable"; connecting: boolean; onConnect: () => void; onLogout: () => void; onMessage: (message: string) => void };
 
-export function ProfileScreen({ accessToken, username, language, piSdkAvailable, connecting, onConnect, onLogout, onMessage }: Props) {
+export function ProfileScreen({ accessToken, username, language, piSdkStatus, connecting, onConnect, onLogout, onMessage }: Props) {
   const [section, setSection] = useState<"videos" | "liked">("videos");
   const [editing, setEditing] = useState(false);
   const [bio, setBio] = useState("");
@@ -40,7 +40,7 @@ export function ProfileScreen({ accessToken, username, language, piSdkAvailable,
     }
   };
 
-  if (!accessToken) return <section className="panel profile-screen"><p className="eyebrow">{isSwahili ? "WASIFU WAKO" : "YOUR PROFILE"}</p><h1>{isSwahili ? "Ingia kwa akaunti yako ya Pi" : "Sign in with Pi"}</h1><p>{piSdkAvailable ? (isSwahili ? "Gusa mara moja ili kufungua wasifu wako." : "One tap to open your profile.") : "Open in Pi Browser to connect"}</p><button className="button pi-login-button" type="button" onClick={onConnect} disabled={connecting}><span className="pi-login-mark" aria-hidden="true">π</span>{connecting ? (isSwahili ? "Inaunganisha…" : "Connecting…") : (isSwahili ? "Endelea kwa Pi" : "Continue with Pi")}</button></section>;
+  if (!accessToken) return <section className="panel profile-screen"><p className="eyebrow">{isSwahili ? "WASIFU WAKO" : "YOUR PROFILE"}</p><h1>{isSwahili ? "Ingia kwa akaunti yako ya Pi" : "Sign in with Pi"}</h1><p role="status" aria-live="polite">{piSdkStatus === "loading" ? (isSwahili ? "Inaanzisha Pi SDK…" : "Initializing Pi SDK…") : piSdkStatus === "ready" ? (isSwahili ? "Gusa mara moja ili kufungua wasifu wako." : "One tap to open your profile.") : "Open in Pi Browser"}</p><button className="button pi-login-button" type="button" onClick={onConnect} disabled={connecting || piSdkStatus !== "ready"}><span className="pi-login-mark" aria-hidden="true">π</span>{connecting ? (isSwahili ? "Inaunganisha…" : "Connecting…") : (isSwahili ? "Endelea kwa Pi" : "Continue with Pi")}</button></section>;
 
   return (
     <section className="panel profile-screen" aria-labelledby="profile-heading">
